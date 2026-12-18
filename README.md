@@ -2,6 +2,8 @@
 
 Move everything from classic Herdr (the terminal app) into the new Herdr desktop app: workspaces, tabs, splits, and every agent back on its same conversation.
 
+![The mod window: what will move, and one Move everything button](preview.png)
+
 ## Use it
 
 Paste this into your agent:
@@ -34,4 +36,8 @@ Busy agents are never interrupted: the move waits until they are idle. Plugins, 
 
 ## How it works
 
-[`migrate.py`](mods/herdr-tui-to-desktop/migrate.py) (Python 3.11+, standard library) reads the classic `session.json`, stops classic Herdr, starts each pane in herdr-core with its agent's resume command, and writes the spaces into the app's layout document. [`SKILL.md`](SKILL.md) tells your agent how to run it.
+[`migrate.py`](mods/herdr-tui-to-desktop/migrate.py) (Python 3.11+, standard library) reads the classic `session.json`, stops classic Herdr, starts each pane in herdr-core with its agent's resume command, and writes the spaces into the app's layout document. [`SKILL.md`](SKILL.md) tells your agent how to run it, and [`RECIPE.md`](RECIPE.md) is the brief to rebuild the mod from scratch.
+
+Tests: `python3 -m unittest discover -s tests`. Tested on Linux with Herdr app 0.1.21, herdr-core 0.1.23 and classic Herdr 0.9.5, with omp and Claude Code. Not tested yet: macOS, Codex, Grok.
+
+MIT licensed. A community tool, not part of Herdr.
