@@ -1,0 +1,29 @@
+# Herdr TUI → Herdr desktop
+
+Move everything from classic Herdr (the terminal app) into the new Herdr desktop app: workspaces, tabs, splits, and every agent back on its same conversation.
+
+## Use it
+
+Paste this into your agent:
+
+```text
+Move my Herdr TUI into the Herdr app using github.com/m33i/herdr-tui-to-desktop
+```
+
+It shows you what will move and asks once. Then classic Herdr closes and everything opens in the app.
+
+## What moves
+
+| Classic Herdr | Herdr app |
+| --- | --- |
+| Workspaces, tabs and their names | Spaces and tabs |
+| Splits, nested, with their proportions | The same layout |
+| Claude, Codex, Grok and omp agents | The same agent in the same pane, on the same conversation |
+| Other panes | A shell in the same folder |
+| Theme, shortcuts (prefix keys too), worktree folder | The same, if you say yes; what you already set in the app wins |
+
+Busy agents are never interrupted: the move waits until they are idle. Plugins, SSH machines and scrollback don't move. If anything goes wrong, open `herdr` and your classic session is exactly as it was.
+
+## How it works
+
+[`migrate.py`](migrate.py) (Python 3.11+, standard library) reads the classic `session.json`, stops classic Herdr, starts each pane in herdr-core with its agent's resume command, and writes the spaces into the app's layout document. [`SKILL.md`](SKILL.md) tells your agent how to run it.

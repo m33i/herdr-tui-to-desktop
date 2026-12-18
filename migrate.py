@@ -19,6 +19,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import pwd
 import shutil
 import subprocess
 import sys
@@ -70,8 +71,11 @@ class Core:
 # --- Reading the classic session -------------------------------------------------------------
 
 def find_session(name):
+    """The named classic session; without a name, the one this runs in, else the default one."""
     sessions = herdr("session", "list", "--json")["sessions"]
-    match = next((s for s in sessions if (s["name"] == name if name else s.get("default"))), None)
+    socket_dir = str(Path(os.environ.get("HERDR_SOCKET_PATH", "/")).parent)
+    match = (next((s for s in sessions if s["name"] == name), None) if name else
+             next((s for s in sessions if s["session_dir"] == socket_dir), None) or next((s for s in sessions if s.get("default")), None))
     if not match:
         raise Failure(f"No classic Herdr session {name or '(default)'}. Known: {', '.join(s['name'] for s in sessions)}")
     return match
@@ -153,7 +157,8 @@ def identifier(prefix):
 
 def in_login_shell(argv):
     """Run argv the way a Herdr tab does: through the login shell, which stays open after it exits."""
-    shell = os.environ.get("SHELL") or "/bin/sh"
+    # SHELL can be missing when classic Herdr was started by a service; the account's shell is what the app uses.
+    shell = os.environ.get("SHELL") or pwd.getpwuid(os.getuid()).pw_shell or "/bin/sh"
     if Path(shell).name not in {"bash", "zsh", "sh", "dash", "ksh"}:
         return argv  # shortcut: fish/nu get the agent directly and the pane closes when it exits; add their syntax if asked.
     return [shell, "-lic", '"$@"; exec "$0" -li', shell, *argv]
@@ -209,20 +214,23 @@ def create(core, workspaces):
     return spaces, agents
 
 
-def started(core, agents, seconds=15):
-    """Agents whose program isn't running in its pane after `seconds` (a shell profile can take over first)."""
+def started(core, agents, seconds=15, settle=4):
+    """Agents not running in their pane: never started within `seconds` (a shell profile can take over first),
+    or gone `settle` seconds later (a resume that fails, such as a conversation that was never saved, exits at once)."""
+    def running(address, name):
+        terminal = core("terminal.get", terminal=address)
+        foreground = terminal.get("foreground") or {}
+        # Claude's process name is its version, so the program shows in argv, not the name.
+        names = {Path(a).name for a in (foreground.get("argv") or [])[:2]} | {Path(foreground.get("name") or "").name}
+        return bool(terminal.get("status")) or name in names
     waiting = {address: (name, space) for address, name, space in agents}
     deadline = time.monotonic() + seconds
     while waiting and time.monotonic() < deadline:
-        for address in list(waiting):
-            terminal = core("terminal.get", terminal=address)
-            foreground = terminal.get("foreground") or {}
-            # Claude's process name is its version, so the program shows in argv, not the name.
-            names = {Path(a).name for a in (foreground.get("argv") or [])[:2]} | {Path(foreground.get("name") or "").name}
-            if terminal.get("status") or waiting[address][0] in names:
-                del waiting[address]
+        waiting = {a: v for a, v in waiting.items() if not running(a, v[0])}
         time.sleep(0.5)
-    return [f"{space}: {name} ({address})" for address, (name, space) in waiting.items()]
+    time.sleep(settle)
+    failed = dict(waiting) | {a: (n, s) for a, n, s in agents if a not in waiting and not running(a, n)}
+    return [f"{space}: {name} ({address}), see that pane" for address, (name, space) in failed.items()]
 
 
 # --- Classic settings -> app ------------------------------------------------------------------
