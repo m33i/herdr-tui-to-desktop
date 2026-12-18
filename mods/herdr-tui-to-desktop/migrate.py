@@ -114,8 +114,11 @@ def read_session(path):
             panes = {}
             for key, pane in tab["panes"].items():
                 session = pane.get("agent_session") or {}
-                panes[str(key)] = {"folder": pane.get("cwd") or str(Path.home()), "agent": session.get("agent"),
-                                   "argv": resume_argv(session)}
+                folder = pane.get("cwd") or str(Path.home())
+                # A folder that no longer exists can't start a terminal; open in home and report it.
+                gone = None if Path(folder).is_dir() else folder
+                panes[str(key)] = {"folder": str(Path.home()) if gone else folder, "missing": gone,
+                                   "agent": session.get("agent"), "argv": resume_argv(session)}
             tabs.append({"name": tab.get("custom_name") or "", "tree": tab["layout"], "panes": panes})
         workspaces.append({"name": workspace_name(workspace), "folder": workspace.get("identity_cwd") or str(Path.home()),
                            "tabs": tabs})
@@ -384,12 +387,13 @@ def plan(session):
     workspaces = read_session(session_dir / "session.json")
     panes = [p for w in workspaces for t in w["tabs"] for p in t["panes"].values()]
     return {"session": session["name"], "running": session.get("running", False),
+            "sessions": [s["name"] for s in herdr("session", "list", "--json")["sessions"]],
             "workspaces": [{"name": w["name"], "tabs": len(w["tabs"]), "panes": sum(len(t["panes"]) for t in w["tabs"])}
                            for w in workspaces],
             "agents_resumed": sum(1 for p in panes if p["argv"]),
             "agents_without_resume": sorted({p["agent"] for p in panes if p["agent"] and not p["argv"]}),
             "missing_programs": sorted({p["argv"][0] for p in panes if p["argv"] and not shutil.which(p["argv"][0])}),
-            "missing_folders": sorted({p["folder"] for p in panes if not Path(p["folder"]).is_dir()}),
+            "missing_folders": sorted({p["missing"] for p in panes if p["missing"]}),
             "busy": [list(b) for b in busy_agents(session)] if session.get("running") else [],
             "already_migrated": (DATA / f"{session['name']}.json").exists(),
             "settings": read_settings(session_dir / "config.toml") or read_settings(Path.home() / ".config/herdr/config.toml")}

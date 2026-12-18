@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mods/herdr-tui-to-desktop"))
 import migrate as m  # noqa: E402
 
 
@@ -56,6 +56,8 @@ class MigrateTests(unittest.TestCase):
         self.assertEqual(panes["2"]["argv"], ["claude", "--resume", "abc"])
         self.assertIsNone(panes["3"]["argv"])
         self.assertIsNone(m.resume_argv({"agent": "omp", "kind": "path", "value": str(self.temp / "deleted.jsonl")}))
+        # /src doesn't exist here: the pane opens in home and the plan reports the folder.
+        self.assertEqual((panes["1"]["folder"], panes["1"]["missing"]), (str(Path.home()), "/src"))
 
     def test_layout_keeps_nested_splits_and_labels_after_the_document(self):
         core = FakeCore()

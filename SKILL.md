@@ -10,7 +10,7 @@ The person should not have to type commands. You run everything and talk to them
 ## 1. Get the script
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/m33i/herdr-tui-to-desktop/main/migrate.py -o /tmp/herdr-migrate.py
+curl -fsSL https://raw.githubusercontent.com/m33i/herdr-tui-to-desktop/main/mods/herdr-tui-to-desktop/migrate.py -o /tmp/herdr-migrate.py
 ```
 
 It needs Python 3.11+, `herdr` (classic) and `hc` (herdr-core) on PATH. If `hc` or `herdr-app` is missing, ask the person to install the app from https://herdr.dev/download and open it once, then continue.
@@ -25,7 +25,7 @@ Tell the person, in one short message:
 
 - how many workspaces, tabs and panes move, and that splits keep their proportions;
 - how many agents reopen on their same conversation (`agents_resumed`), and which kinds can't be resumed (`agents_without_resume`) - those panes get a shell in their folder;
-- anything blocking: `missing_folders`, `missing_programs`, `already_migrated`;
+- anything to know first: `missing_folders` (those panes open in the home folder), `missing_programs`, `already_migrated`;
 - agents still busy (`busy`). If you run inside classic Herdr, your own pane is in that list; that is expected.
 - the theme and shortcut count from `settings`; shortcuts the app already uses keep the app's action.
 

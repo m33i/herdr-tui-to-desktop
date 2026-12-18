@@ -12,6 +12,14 @@ Move my Herdr TUI into the Herdr app using github.com/m33i/herdr-tui-to-desktop
 
 It shows you what will move and asks once. Then classic Herdr closes and everything opens in the app.
 
+Prefer a button? Paste this into an agent running in the Herdr app instead:
+
+```text
+Read ~/.config/herdr-app/AGENTS.md, then add and open this mod: github.com/m33i/herdr-tui-to-desktop
+```
+
+It opens a window with what will move and one **Move everything** button. Later, find it in the command palette as *Move from classic Herdr*.
+
 ## What moves
 
 | Classic Herdr | Herdr app |
@@ -26,4 +34,4 @@ Busy agents are never interrupted: the move waits until they are idle. Plugins, 
 
 ## How it works
 
-[`migrate.py`](migrate.py) (Python 3.11+, standard library) reads the classic `session.json`, stops classic Herdr, starts each pane in herdr-core with its agent's resume command, and writes the spaces into the app's layout document. [`SKILL.md`](SKILL.md) tells your agent how to run it.
+[`migrate.py`](mods/herdr-tui-to-desktop/migrate.py) (Python 3.11+, standard library) reads the classic `session.json`, stops classic Herdr, starts each pane in herdr-core with its agent's resume command, and writes the spaces into the app's layout document. [`SKILL.md`](SKILL.md) tells your agent how to run it.

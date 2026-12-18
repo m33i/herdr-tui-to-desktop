@@ -1,0 +1,5 @@
+{
+  "place": "none",
+  "overlay": { "width": 560, "height": 520 },
+  "palette": [{ "title": "Move from classic Herdr", "command": "mod.open", "args": { "name": "herdr-tui-to-desktop" }, "words": "migrate tui import" }]
+}
