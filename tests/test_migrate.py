@@ -89,6 +89,19 @@ class MigrateTests(unittest.TestCase):
             failed = m.started(exits, [("t1", "omp", "api"), ("t2", "claude", "api")])
         self.assertEqual(failed, ["api: claude (t2), see that pane"])
 
+    def test_pick_moves_only_chosen_workspaces_and_tabs_and_can_leave_agents(self):
+        tab2 = {**self.workspaces[0]["tabs"][0], "name": "deploy"}
+        two = self.workspaces + [{**self.workspaces[0], "name": "web", "tabs": self.workspaces[0]["tabs"] + [tab2]}]
+        self.assertEqual([w["name"] for w in m.pick(two, "2", True)], ["web"])
+        self.assertEqual([t["name"] for t in m.pick(two, "2.2", True)[0]["tabs"]], ["deploy"])
+        self.assertEqual(len(m.pick(two, "2.1,2", True)[0]["tabs"]), 2)  # the whole workspace wins over one of its tabs
+        self.assertEqual(len(m.pick(two, None, True)), 2)
+        for bad in ["3", "1.2", "x", "2.", ""]:
+            with self.assertRaises(m.Failure):
+                m.pick(two, bad, True)
+        shells = m.pick(self.workspaces, None, False)
+        self.assertEqual([p["argv"] for p in shells[0]["tabs"][0]["panes"].values()], [None, None, None])
+
     def test_prefix_keys_become_two_key_sequences(self):
         keys, skipped = m.convert_keys({"prefix": "ctrl+a", "next_tab": ["prefix+n", "ctrl+alt+]"], "close_pane": "",
                                         "open_worktree": "prefix+shift+o"})

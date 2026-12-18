@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Move a classic Herdr (TUI) session into the Herdr desktop app.
+"""Move a Herdr TUI session into the Herdr desktop app.
 
   migrate.py plan [--session NAME] [--json]
       What would move. Changes nothing.
 
   migrate.py run [--session NAME] [--settings] [--wait MINUTES] [--detach] [--again] [--json]
-      Waits until no agent is busy, stops the classic session, then recreates every
+      Waits until no agent is busy, stops the TUI session, then recreates every
       workspace, tab and split in the app. Each agent reopens in its own pane on the
       same conversation; every other pane gets a shell in its folder.
-      --settings  also brings the classic theme, [keys] (prefix included) and worktree folder.
+      --settings  also brings the TUI theme, [keys] (prefix included) and worktree folder.
       --detach    keep running after this process's terminal closes; needed when this runs
-                  inside the classic session it migrates (an agent migrating itself).
+                  inside the TUI session it migrates (an agent migrating itself).
 
-If something fails, the classic session.json is untouched: run `herdr` to get it back.
-Python 3.11+, standard library only. Needs `herdr` (classic) and `hc` (herdr-core) on PATH.
+If something fails, the TUI session.json is untouched: run `herdr` to get it back.
+Python 3.11+, standard library only. Needs `herdr` (Herdr TUI) and `hc` (herdr-core) on PATH.
 """
 import argparse
 import json
@@ -36,7 +36,7 @@ class Failure(Exception):
 
 
 def herdr(*args, session=None):
-    """Classic Herdr CLI, JSON out."""
+    """Herdr TUI CLI, JSON out."""
     prefix = ["herdr"] + (["--session", session] if session and session != "default" else [])
     result = subprocess.run(prefix + list(args), capture_output=True, text=True, timeout=30)
     if result.returncode:
@@ -68,16 +68,16 @@ class Core:
         self.process.wait(timeout=5)
 
 
-# --- Reading the classic session -------------------------------------------------------------
+# --- Reading the TUI session -------------------------------------------------------------
 
 def find_session(name):
-    """The named classic session; without a name, the one this runs in, else the default one."""
+    """The named TUI session; without a name, the one this runs in, else the default one."""
     sessions = herdr("session", "list", "--json")["sessions"]
     socket_dir = str(Path(os.environ.get("HERDR_SOCKET_PATH", "/")).parent)
     match = (next((s for s in sessions if s["name"] == name), None) if name else
              next((s for s in sessions if s["session_dir"] == socket_dir), None) or next((s for s in sessions if s.get("default")), None))
     if not match:
-        raise Failure(f"No classic Herdr session {name or '(default)'}. Known: {', '.join(s['name'] for s in sessions)}")
+        raise Failure(f"No Herdr TUI session {name or '(default)'}. Known: {', '.join(s['name'] for s in sessions)}")
     return match
 
 
@@ -105,7 +105,7 @@ def workspace_name(workspace):
 
 
 def read_session(path):
-    """Workspaces -> tabs -> {tree, panes: {key: {folder, agent, argv}}} from classic session.json."""
+    """Workspaces -> tabs -> {tree, panes: {key: {folder, agent, argv}}} from TUI session.json."""
     raw = json.loads(Path(path).read_text())
     workspaces = []
     for workspace in raw.get("workspaces", []):
@@ -126,14 +126,14 @@ def read_session(path):
 
 
 def busy_agents(session):
-    """Classic agents still working or waiting for the person: [(pane, agent, status)]."""
+    """TUI agents still working or waiting for the person: [(pane, agent, status)]."""
     agents = herdr("agent", "list", session=session["name"])["result"]["agents"]
     return [(a["pane_id"], a.get("agent"), a.get("agent_status", "unknown")) for a in agents if a.get("agent_status") not in IDLE]
 
 
 def inside(session):
-    """True when this process runs in a pane of that classic session, so stopping it would end us.
-    HERDR_* variables alone don't prove it: they leak into anything started from a classic pane, the app included."""
+    """True when this process runs in a pane of that TUI session, so stopping it would end us.
+    HERDR_* variables alone don't prove it: they leak into anything started from a TUI pane, the app included."""
     pane = os.environ.get("HERDR_PANE_ID")
     if not pane or not session.get("running"):
         return False
@@ -160,7 +160,7 @@ def identifier(prefix):
 
 def in_login_shell(argv):
     """Run argv the way a Herdr tab does: through the login shell, which stays open after it exits."""
-    # SHELL can be missing when classic Herdr was started by a service; the account's shell is what the app uses.
+    # SHELL can be missing when Herdr TUI was started by a service; the account's shell is what the app uses.
     shell = os.environ.get("SHELL") or pwd.getpwuid(os.getuid()).pw_shell or "/bin/sh"
     if Path(shell).name not in {"bash", "zsh", "sh", "dash", "ksh"}:
         return argv  # shortcut: fish/nu get the agent directly and the pane closes when it exits; add their syntax if asked.
@@ -168,7 +168,7 @@ def in_login_shell(argv):
 
 
 def build_tree(node, terminals):
-    """Classic split tree -> app layout node. Horizontal splits sit side by side (row)."""
+    """TUI split tree -> app layout node. Horizontal splits sit side by side (row)."""
     if "Pane" in node:
         return {"id": identifier("p"), "type": "block", "content": {"terminal": terminals[str(node["Pane"])]}}
     split = node["Split"]
@@ -236,9 +236,9 @@ def started(core, agents, seconds=15, settle=4):
     return [f"{space}: {name} ({address}), see that pane" for address, (name, space) in failed.items()]
 
 
-# --- Classic settings -> app ------------------------------------------------------------------
+# --- TUI settings -> app ------------------------------------------------------------------
 
-# Built-in classic palettes (herdrdev/herdr src/app/state.rs): accent, panel, selection, surface0,
+# Built-in TUI palettes (herdrdev/herdr src/app/state.rs): accent, panel, selection, surface0,
 # overlay0, text, subtext0, mauve, green, yellow, red, blue, teal.
 PALETTES = {
     "catppuccin": "89b4fa 181825 313244 313244 6c7086 cdd6f4 a6adc8 cba6f7 a6e3a1 f9e2af f38ba8 89b4fa 94e2d5",
@@ -264,7 +264,7 @@ THEME_ALIASES = {"catppuccin-mocha": "catppuccin", "latte": "catppuccin-latte", 
                  "onedark": "one-dark", "onelight": "one-light", "solarized-dark": "solarized",
                  "lotus": "kanagawa-lotus", "rosepine": "rose-pine", "dawn": "rose-pine-dawn"}
 
-# Classic defaults (`herdr --default-config`, 0.9.5) and the app command for each action. Actions with no
+# TUI defaults (`herdr --default-config`, 0.9.5) and the app command for each action. Actions with no
 # app command (worktrees, detach, reload, notifications, scrollback, pane cycling, resize mode) are reported.
 DEFAULT_KEYS = {
     "help": "prefix+?", "settings": "prefix+s", "workspace_picker": "prefix+w", "goto": "prefix+g",
@@ -294,7 +294,7 @@ MODIFIERS = {"ctrl": "ctrl", "control": "ctrl", "shift": "shift", "alt": "alt", 
 
 
 def keystroke(combo):
-    """Classic `ctrl+shift+o` -> app `ctrl-shift-o`; None for what the app can't express."""
+    """TUI `ctrl+shift+o` -> app `ctrl-shift-o`; None for what the app can't express."""
     *modifiers, key = combo.strip().lower().split("+")
     key = KEY_NAMES.get(key, key)
     if not key or any(m not in MODIFIERS for m in modifiers):
@@ -303,8 +303,8 @@ def keystroke(combo):
 
 
 def convert_keys(keys):
-    """Classic [keys] (defaults plus the person's changes) -> ({app keystroke: command}, [skipped actions]).
-    `prefix+x` becomes the two-key sequence `<prefix> x`, as in classic."""
+    """TUI [keys] (defaults plus the person's changes) -> ({app keystroke: command}, [skipped actions]).
+    `prefix+x` becomes the two-key sequence `<prefix> x`, as in TUI."""
     prefix = keys.get("prefix", "ctrl+b")
     prefixes = [p for p in map(keystroke, [prefix] if isinstance(prefix, str) else prefix) if p]
     bindings, skipped = {}, []
@@ -388,7 +388,10 @@ def plan(session):
     panes = [p for w in workspaces for t in w["tabs"] for p in t["panes"].values()]
     return {"session": session["name"], "running": session.get("running", False),
             "sessions": [s["name"] for s in herdr("session", "list", "--json")["sessions"]],
-            "workspaces": [{"name": w["name"], "tabs": len(w["tabs"]), "panes": sum(len(t["panes"]) for t in w["tabs"])}
+            "workspaces": [{"name": w["name"], "panes": sum(len(t["panes"]) for t in w["tabs"]),
+                            "agents": [p["agent"] for t in w["tabs"] for p in t["panes"].values() if p["agent"]],
+                            "tabs": [{"name": t["name"], "panes": len(t["panes"]),
+                                      "agents": [p["agent"] for p in t["panes"].values() if p["agent"]]} for t in w["tabs"]]}
                            for w in workspaces],
             "agents_resumed": sum(1 for p in panes if p["argv"]),
             "agents_without_resume": sorted({p["agent"] for p in panes if p["agent"] and not p["argv"]}),
@@ -399,20 +402,46 @@ def plan(session):
             "settings": read_settings(session_dir / "config.toml") or read_settings(Path.home() / ".config/herdr/config.toml")}
 
 
+def pick(workspaces, only, agents):
+    """Only what was chosen: "2" is workspace 2, "3.1" tab 1 of workspace 3 (1-based, plan order); None = everything.
+    Without agents every pane gets a shell."""
+    if only is not None:
+        chosen = {}  # workspace number -> tab numbers, or None for all its tabs
+        for item in filter(None, (s.strip() for s in only.split(","))):
+            w, dot, t = item.partition(".")
+            ok = w.isdigit() and 1 <= int(w) <= len(workspaces)
+            ok = ok and (not dot or t.isdigit() and 1 <= int(t) <= len(workspaces[int(w) - 1]["tabs"]))
+            if not ok:
+                raise Failure(f"--only takes workspaces like 2 and tabs like 3.1, numbered as in the plan; got {item!r}.")
+            if not t:
+                chosen[int(w)] = None
+            elif chosen.get(int(w), set()) is not None:
+                chosen.setdefault(int(w), set()).add(int(t))
+        if not chosen:
+            raise Failure("--only needs at least one workspace or tab.")
+        workspaces = [{**w, "tabs": [t for j, t in enumerate(w["tabs"], 1) if chosen[i] is None or j in chosen[i]]}
+                      for i, w in enumerate(workspaces, 1) if i in chosen]
+    if not agents:
+        for pane in (p for w in workspaces for t in w["tabs"] for p in t["panes"].values()):
+            pane["argv"] = None
+    return workspaces
+
+
 def run(args):
     session = find_session(args.session)
     me_inside = os.environ.get("HERDR_TUI_TO_DESKTOP_CHILD") == "inside" or inside(session)
     if me_inside and not args.detach:
-        raise Failure("This runs inside the classic session it would stop. Run it again with --detach.")
+        raise Failure("This runs inside the TUI session it would stop. Run it again with --detach.")
     if (DATA / f"{session['name']}.json").exists() and not args.again:
         raise Failure(f"Session {session['name']} was already migrated ({DATA / session['name']}.json). Use --again to repeat it.")
+    pick(read_session(Path(session["session_dir"]) / "session.json"), args.only, True)  # a bad --only fails before the stop
     if session.get("running"):
-        # Run from a classic agent, it waits for that agent's own turn to end, so allow time for it.
+        # Run from a TUI agent, it waits for that agent's own turn to end, so allow time for it.
         deadline = time.monotonic() + (max(args.wait, 30) if me_inside else args.wait) * 60
         while (busy := busy_agents(session)) and time.monotonic() < deadline:
             time.sleep(5)
         if busy:
-            raise Failure("Busy in classic Herdr; nothing was changed: " + ", ".join(f"{p} {a} {s}" for p, a, s in busy))
+            raise Failure("Busy in Herdr TUI; nothing was changed: " + ", ".join(f"{p} {a} {s}" for p, a, s in busy))
         if me_inside:
             time.sleep(3)  # Let the agent that started this finish writing its turn before its pane closes.
         # shortcut: an agent that starts working between this check and the stop is ended with the session.
@@ -422,9 +451,9 @@ def run(args):
                 break
             time.sleep(0.25)
         else:
-            raise Failure("The classic session did not stop; nothing was created in the app.")
+            raise Failure("The TUI session did not stop; nothing was created in the app.")
     session_dir = Path(session["session_dir"])
-    workspaces = read_session(session_dir / "session.json")
+    workspaces = pick(read_session(session_dir / "session.json"), args.only, args.agents)
     backup = DATA / time.strftime("backup-%Y%m%d-%H%M%S")
     backup.mkdir(parents=True, exist_ok=True)
     shutil.copy2(session_dir / "session.json", backup / "session.json")
@@ -438,7 +467,8 @@ def run(args):
         failed = started(core, agents)
     finally:
         core.close()
-    (DATA / f"{session['name']}.json").write_text(json.dumps({"spaces": [s["id"] for s in spaces], "backup": str(backup)}, indent=2))
+    if args.only is None:  # after part of a session, the rest can still be moved later
+        (DATA / f"{session['name']}.json").write_text(json.dumps({"spaces": [s["id"] for s in spaces], "backup": str(backup)}, indent=2))
     result = {"spaces": len(spaces), "terminals": sum(len(t["panes"]) for w in workspaces for t in w["tabs"]),
               "agents_resumed": len(agents) - len(failed), "agents_not_started": failed, "backup": str(backup)}
     if args.settings:
@@ -460,17 +490,19 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ["plan", "run"]:
         command = commands.add_parser(name)
-        command.add_argument("--session", help="classic session name (default: the default session)")
+        command.add_argument("--session", help="Herdr TUI session name (default: the default session)")
         command.add_argument("--json", action="store_true")
     run_parser = commands.choices["run"]
     run_parser.add_argument("--settings", action="store_true", help="also bring theme, keys and worktree folder")
+    run_parser.add_argument("--only", help="only these workspaces and tabs, numbered as in the plan: 1,3.2 is workspace 1 and tab 2 of workspace 3")
+    run_parser.add_argument("--no-agents", dest="agents", action="store_false", help="open shells instead of resuming agents")
     run_parser.add_argument("--wait", type=float, default=0, help="minutes to wait for busy agents (default 0)")
     run_parser.add_argument("--detach", action="store_true", help="survive this terminal closing; log to the data folder")
     run_parser.add_argument("--again", action="store_true", help="migrate a session that was already migrated")
     args = parser.parse_args()
     if args.command == "run" and args.detach and not os.environ.get("HERDR_TUI_TO_DESKTOP_CHILD"):
         try:
-            # Decided here: once detached, the child is no longer under the classic pane.
+            # Decided here: once detached, the child is no longer under the TUI pane.
             mine = "inside" if inside(find_session(args.session)) else "outside"
         except Failure as error:
             print(f"error: {error}", file=sys.stderr)
